@@ -1109,11 +1109,27 @@ function ReportingView() {
 }
 
 // ── MAIN APP ──────────────────────────────────────────────────────────────────
+const SIDEBAR_W = 220;
+
+const TAB_ICONS = {
+  "Executive":    "◈",
+  "Tactical":     "⊞",
+  "Operational":  "⚙",
+  "Engineering":  "⌬",
+  "Risk & Action":"△",
+  "Reporting":    "≡",
+};
+
 export default function App() {
   const [tab, setTab] = useState("Executive");
   const [time, setTime] = useState(new Date());
-  const [menuOpen, setMenuOpen] = useState(false);
-  const { isMobile } = useBreakpoint();
+  const { isMobile, isDesktop } = useBreakpoint();
+  const [sidebarOpen, setSidebarOpen] = useState(
+    () => typeof window !== "undefined" ? window.innerWidth >= 1024 : true
+  );
+
+  // On desktop the sidebar is always visible regardless of toggle state
+  const sidebarVisible = isDesktop ? true : sidebarOpen;
 
   useEffect(() => {
     const t = setInterval(()=>setTime(new Date()), 1000);
@@ -1130,7 +1146,6 @@ export default function App() {
   const css = `
     @keyframes ping { 75%,100%{transform:scale(2.2);opacity:0} }
     @keyframes fadeUp { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
-    @keyframes slideDown { from{opacity:0;transform:translateY(-8px)} to{opacity:1;transform:translateY(0)} }
     * { box-sizing:border-box; margin:0; padding:0; }
     html { scroll-behavior:smooth; }
     body { background:#060F1A; font-family:'Segoe UI',system-ui,sans-serif; }
@@ -1138,24 +1153,24 @@ export default function App() {
     ::-webkit-scrollbar-track { background:#06101A; }
     ::-webkit-scrollbar-thumb { background:#1A2D40; border-radius:2px; }
 
-    /* ── Tab buttons ── */
-    .tab-btn { background:none; border:none; cursor:pointer; padding:8px 14px;
-      font-size:11px; font-weight:600; letter-spacing:0.05em; transition:all .18s;
-      border-bottom:2px solid transparent; color:#3A6070; white-space:nowrap; }
-    .tab-btn:hover { color:#6A9DB0; }
-    .tab-active { color:#00D4A4 !important; border-bottom-color:#00D4A4 !important; }
-
-    /* ── Mobile tab menu ── */
-    .mob-tab-btn { display:block; width:100%; text-align:left; background:none;
-      border:none; cursor:pointer; padding:12px 20px; font-size:13px; font-weight:600;
-      color:#8AAFC4; border-left:3px solid transparent; transition:all .15s; }
-    .mob-tab-btn:hover { background:#0A1E2C; color:#A0C4D8; }
-    .mob-tab-active { color:#00D4A4 !important; border-left-color:#00D4A4 !important;
-      background:#0A1E2C; }
+    /* ── Sidebar nav buttons ── */
+    .nav-btn { display:flex; align-items:center; gap:10px; width:100%;
+      text-align:left; background:none; border:none; cursor:pointer;
+      padding:10px 12px; font-size:12px; font-weight:600; letter-spacing:0.03em;
+      color:#5A8A9E; border-radius:8px; transition:all .18s;
+      border:1px solid transparent; margin-bottom:2px; }
+    .nav-btn:hover { background:#0A1E2C; color:#8AAFC4; }
+    .nav-active { background:#0A1E2C !important; color:#00D4A4 !important;
+      border-color:#00D4A430 !important; }
+    .nav-icon { font-size:15px; width:22px; text-align:center;
+      flex-shrink:0; opacity:.7; }
+    .nav-active .nav-icon { opacity:1; }
 
     /* ── Hamburger ── */
     .hamburger { background:none; border:none; cursor:pointer; padding:8px;
-      display:flex; flex-direction:column; gap:4px; }
+      display:flex; flex-direction:column; gap:4px; border-radius:6px;
+      transition:background .15s; }
+    .hamburger:hover { background:#0A1E2C; }
     .ham-line { width:20px; height:2px; background:#8AAFC4; border-radius:1px;
       transition:all .2s; }
 
@@ -1217,145 +1232,176 @@ export default function App() {
   `;
 
   return (
-    <div style={{ minHeight:"100vh", background:"#060F1A", color:"#C8D8E8" }}>
+    <div style={{ display:"flex", minHeight:"100vh", background:"#060F1A", color:"#C8D8E8" }}>
       <style>{css}</style>
 
-      {/* ── HEADER ── */}
-      <div style={{ background:"linear-gradient(90deg,#060E1C,#091525)",
-        borderBottom:"1px solid #1A2D40", position:"sticky", top:0, zIndex:100 }}>
-        <div style={{ maxWidth:1600, margin:"0 auto",
-          padding: isMobile ? "0 12px" : "0 24px",
-          display:"flex", alignItems:"center", gap:isMobile?8:0 }}>
+      {/* ── Overlay backdrop (non-desktop) ── */}
+      {!isDesktop && sidebarVisible && (
+        <div onClick={()=>setSidebarOpen(false)}
+          style={{ position:"fixed", inset:0, background:"rgba(0,0,0,.6)",
+            zIndex:199, backdropFilter:"blur(2px)" }}/>
+      )}
 
-          {/* Logo */}
-          <div style={{ display:"flex", alignItems:"center", gap:10,
-            padding: isMobile?"10px 0":"13px 20px 13px 0",
-            borderRight: isMobile?"none":"1px solid #1A2D40",
-            marginRight: isMobile?0:16, flex: isMobile?1:undefined }}>
+      {/* ── SIDEBAR ── */}
+      <aside style={{
+        width: SIDEBAR_W,
+        flexShrink: 0,
+        position: "fixed",
+        top: 0, left: 0,
+        height: "100vh",
+        background: "linear-gradient(180deg,#060E1C 0%,#081B2E 100%)",
+        borderRight: "1px solid #1A2D40",
+        display: "flex", flexDirection: "column",
+        transform: sidebarVisible ? "translateX(0)" : `translateX(-${SIDEBAR_W}px)`,
+        transition: "transform .26s cubic-bezier(.4,0,.2,1)",
+        zIndex: 200,
+        overflowY: "auto",
+        overflowX: "hidden",
+      }}>
+
+        {/* Logo */}
+        <div style={{ padding:"18px 20px 16px", borderBottom:"1px solid #1A2D40", flexShrink:0 }}>
+          <div style={{ display:"flex", alignItems:"center", gap:10 }}>
             <div style={{ width:36, height:36, borderRadius:9,
               background:"linear-gradient(135deg,#005A9E,#00D4A4)",
               display:"flex", alignItems:"center", justifyContent:"center",
               fontSize:14, fontWeight:900, color:"#fff", flexShrink:0 }}>PI</div>
             <div>
-              <div style={{ fontSize: isMobile?12:14, fontWeight:800, color:"#fff", letterSpacing:"0.04em" }}>
+              <div style={{ fontSize:13, fontWeight:800, color:"#E8F2FA", letterSpacing:"0.04em" }}>
                 PTP INTEGRITY™
               </div>
-              {!isMobile && (
-                <div style={{ fontSize:9, color:"#2A5A7A", letterSpacing:"0.12em" }}>
-                  PIPELINE & PIPE RACK DASHBOARD
-                </div>
-              )}
+              <div style={{ fontSize:9, color:"#2A5A7A", letterSpacing:"0.1em", marginTop:1 }}>
+                PIPELINE & PIPE RACK
+              </div>
             </div>
           </div>
-
-          {/* Desktop Tab Bar */}
-          {!isMobile && (
-            <div style={{ display:"flex", flex:1, overflowX:"auto",
-              scrollbarWidth:"none", msOverflowStyle:"none" }}>
-              {TABS.map(t=>(
-                <button key={t} className={`tab-btn ${tab===t?"tab-active":""}`}
-                  onClick={()=>setTab(t)}>{t}</button>
-              ))}
-            </div>
-          )}
-
-          {/* Right info (desktop/tablet) */}
-          {!isMobile && (
-            <div style={{ display:"flex", alignItems:"center", gap:12, paddingLeft:12, flexShrink:0 }}>
-              <div style={{ textAlign:"right" }}>
-                <div style={{ fontSize:11, fontFamily:"monospace", color:"#8AAFC4" }}>
-                  {time.toLocaleTimeString("id-ID")}
-                </div>
-                <div style={{ fontSize:9, color:"#2A5A7A" }}>Teluk Bayur • Reg. 2</div>
-              </div>
-              <div style={{ display:"flex", alignItems:"center", gap:5, fontSize:10, color:"#00D4A4",
-                background:"#00D4A412", padding:"4px 9px", borderRadius:6, border:"1px solid #00D4A440",
-                flexShrink:0 }}>
-                <Pulse/> Live
-              </div>
-            </div>
-          )}
-
-          {/* Mobile: clock pill + hamburger */}
-          {isMobile && (
-            <div style={{ display:"flex", alignItems:"center", gap:8 }}>
-              <div style={{ fontSize:11, fontFamily:"monospace", color:"#5A8090" }}>
-                {time.toLocaleTimeString("id-ID")}
-              </div>
-              <button className="hamburger" onClick={()=>setMenuOpen(p=>!p)}
-                aria-label="Toggle menu">
-                <span className="ham-line" style={{ transform: menuOpen?"rotate(45deg) translate(4px,4px)":"none" }}/>
-                <span className="ham-line" style={{ opacity: menuOpen?0:1 }}/>
-                <span className="ham-line" style={{ transform: menuOpen?"rotate(-45deg) translate(4px,-4px)":"none" }}/>
-              </button>
-            </div>
-          )}
         </div>
 
-        {/* Mobile Tab Dropdown */}
-        {isMobile && menuOpen && (
-          <div style={{ background:"#081422", borderTop:"1px solid #1A2D40",
-            borderBottom:"1px solid #1A2D40", animation:"slideDown .2s ease" }}>
-            {TABS.map(t=>(
-              <button key={t} className={`mob-tab-btn ${tab===t?"mob-tab-active":""}`}
-                onClick={()=>{ setTab(t); setMenuOpen(false); }}>
-                {t}
-                {tab===t && <span style={{ float:"right", color:"#00D4A4", fontSize:12 }}>✓</span>}
-              </button>
+        {/* Nav label */}
+        <div style={{ padding:"14px 20px 4px", flexShrink:0 }}>
+          <span style={{ fontSize:9, color:"#1E3A50", fontWeight:700,
+            letterSpacing:"0.14em", textTransform:"uppercase" }}>Views</span>
+        </div>
+
+        {/* Nav items */}
+        <nav style={{ padding:"0 10px", flex:1 }}>
+          {TABS.map(t=>(
+            <button key={t} className={`nav-btn ${tab===t?"nav-active":""}`}
+              onClick={()=>{ setTab(t); if(!isDesktop) setSidebarOpen(false); }}>
+              <span className="nav-icon">{TAB_ICONS[t]}</span>
+              <span style={{ flex:1 }}>{t}</span>
+              {tab===t && (
+                <span style={{ width:6, height:6, borderRadius:"50%",
+                  background:"#00D4A4", flexShrink:0 }}/>
+              )}
+            </button>
+          ))}
+        </nav>
+
+        {/* Sidebar footer */}
+        <div style={{ padding:"14px 18px 20px", borderTop:"1px solid #1A2D40", flexShrink:0 }}>
+          <div style={{ display:"flex", flexWrap:"wrap", gap:4, marginBottom:10 }}>
+            {["Pelindo Reg.2","Teluk Bayur","Pipeline","Pipe Rack"].map(t=>(
+              <span key={t} style={{ fontSize:9, color:"#4A8090", background:"#0A1C2C",
+                padding:"2px 6px", borderRadius:4 }}>{t}</span>
             ))}
           </div>
-        )}
-
-        {/* Mobile active tab indicator bar */}
-        {isMobile && !menuOpen && (
-          <div style={{ background:"#060E18", padding:"6px 12px",
-            borderBottom:"1px solid #0E1E2C",
-            display:"flex", alignItems:"center", justifyContent:"space-between" }}>
-            <span style={{ fontSize:11, color:"#00D4A4", fontWeight:700 }}>{tab}</span>
-            <div style={{ display:"flex", gap:6 }}>
-              {TABS.map((t,i)=>(
-                <button key={i} onClick={()=>setTab(t)}
-                  style={{ width:7, height:7, borderRadius:"50%", border:"none", cursor:"pointer",
-                    background: tab===t?"#00D4A4":"#1A2D40",
-                    transition:"background .2s", padding:0 }}/>
-              ))}
+          <div style={{ display:"flex", alignItems:"center", gap:8 }}>
+            <span style={{ fontSize:11, fontFamily:"monospace", color:"#6A9AAE" }}>
+              {time.toLocaleTimeString("id-ID")}
+            </span>
+            <div style={{ marginLeft:"auto", display:"flex", alignItems:"center", gap:4,
+              fontSize:10, color:"#00D4A4", background:"#00D4A412",
+              padding:"3px 8px", borderRadius:6, border:"1px solid #00D4A430" }}>
+              <Pulse/> Live
             </div>
           </div>
-        )}
-      </div>
+          <div style={{ marginTop:8, fontSize:9, color:"#1A3040" }}>
+            V17.7 • PTP Integrity Dashboard
+          </div>
+        </div>
+      </aside>
 
-      {/* ── SUB-HEADER (tablet/desktop only) ── */}
-      {!isMobile && (
-        <div style={{ background:"#060E18", borderBottom:"1px solid #0E1E2C", padding:"5px 24px" }}>
-          <div style={{ maxWidth:1600, margin:"0 auto", display:"flex",
-            alignItems:"center", gap:12, flexWrap:"wrap" }}>
-            <span style={{ fontSize:10, color:"#2A5A7A" }}>V17.7 • PTP Integrity Dashboard</span>
-            {["Pelindo Regional 2","Teluk Bayur","Pipeline","Pipe Rack"].map(t=>(
-              <span key={t} style={{ fontSize:10, color:"#4A8090", background:"#0A1E2C",
-                padding:"2px 7px", borderRadius:4 }}>{t}</span>
-            ))}
-            <span style={{ marginLeft:"auto", fontSize:10, color:"#2A5A7A" }}>
-              KPI • Risk Intelligence • Action Plan • Report Readiness
+      {/* ── MAIN CONTENT ── */}
+      <main style={{
+        flex: 1, minWidth: 0,
+        marginLeft: isDesktop ? SIDEBAR_W : 0,
+        display: "flex", flexDirection: "column",
+        minHeight: "100vh",
+      }}>
+
+        {/* Top bar */}
+        <div style={{
+          background: "linear-gradient(90deg,#060E1C,#091525)",
+          borderBottom: "1px solid #1A2D40",
+          padding: isMobile ? "10px 14px" : "10px 20px",
+          display: "flex", alignItems: "center", gap: 10,
+          position: "sticky", top: 0, zIndex: 100, flexShrink: 0,
+        }}>
+          {/* Hamburger (non-desktop) */}
+          {!isDesktop && (
+            <button className="hamburger" onClick={()=>setSidebarOpen(p=>!p)}
+              aria-label="Toggle sidebar">
+              <span className="ham-line"/>
+              <span className="ham-line"/>
+              <span className="ham-line"/>
+            </button>
+          )}
+
+          {/* Logo mark on mobile */}
+          {isMobile && (
+            <div style={{ width:28, height:28, borderRadius:7,
+              background:"linear-gradient(135deg,#005A9E,#00D4A4)",
+              display:"flex", alignItems:"center", justifyContent:"center",
+              fontSize:11, fontWeight:900, color:"#fff", flexShrink:0 }}>PI</div>
+          )}
+
+          {/* Breadcrumb */}
+          <div style={{ flex:1, display:"flex", alignItems:"center", gap:6, minWidth:0 }}>
+            {!isMobile && (
+              <span style={{ fontSize:10, color:"#2A4A60", fontWeight:500, whiteSpace:"nowrap" }}>
+                PTP INTEGRITY™ /
+              </span>
+            )}
+            <span style={{ fontSize:isMobile?13:13, color:"#A0C8D8",
+              fontWeight:700, letterSpacing:"0.03em", overflow:"hidden",
+              textOverflow:"ellipsis", whiteSpace:"nowrap" }}>
+              {TAB_ICONS[tab]}{" "}{tab}
             </span>
           </div>
-        </div>
-      )}
 
-      {/* ── CONTENT ── */}
-      <div style={{ maxWidth:1600, margin:"0 auto",
-        padding: isMobile?"12px 12px 40px":"20px 24px 48px" }}>
-        <div key={tab} style={{ animation:"fadeUp .35s ease" }}>
-          <View/>
+          {/* Clock + Live */}
+          <div style={{ display:"flex", alignItems:"center", gap:8, flexShrink:0 }}>
+            {!isMobile && (
+              <span style={{ fontSize:10, fontFamily:"monospace", color:"#3A6070" }}>
+                {time.toLocaleTimeString("id-ID")}
+              </span>
+            )}
+            <div style={{ display:"flex", alignItems:"center", gap:4, fontSize:10,
+              color:"#00D4A4", background:"#00D4A412",
+              padding:"3px 8px", borderRadius:6, border:"1px solid #00D4A430" }}>
+              <Pulse/>
+              {!isMobile && <span>Live</span>}
+            </div>
+          </div>
         </div>
-      </div>
 
-      {/* ── FOOTER ── */}
-      <div style={{ borderTop:"1px solid #0E1E2C",
-        padding: isMobile?"10px 12px":"12px 24px", textAlign:"center" }}>
-        <span style={{ fontSize:10, color:"#1A3040" }}>
-          PTP INTEGRITY™ V17.7 • Pelabuhan Teluk Bayur Regional 2 — Pelindo
-        </span>
-      </div>
+        {/* Page content */}
+        <div style={{ flex:1, padding: isMobile ? "12px 12px 40px" : "20px 24px 48px" }}>
+          <div key={tab} style={{ animation:"fadeUp .35s ease" }}>
+            <View/>
+          </div>
+        </div>
+
+        {/* Footer */}
+        <div style={{ borderTop:"1px solid #0E1E2C",
+          padding: isMobile?"8px 12px":"10px 24px",
+          textAlign:"center", flexShrink:0 }}>
+          <span style={{ fontSize:9, color:"#1A3040" }}>
+            PTP INTEGRITY™ V17.7 • Pelabuhan Teluk Bayur Regional 2 — Pelindo
+          </span>
+        </div>
+      </main>
     </div>
   );
 }
