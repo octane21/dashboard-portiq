@@ -226,7 +226,8 @@ function Card({ children, style={}, glow=false }) {
   return (
     <div style={{ background:"linear-gradient(135deg,#0C1927 0%,#081422 100%)",
       border:`1px solid ${glow?"#00D4A433":"#1A2D40"}`, borderRadius:12, padding:"14px 16px",
-      boxShadow:glow?"0 0 28px #00D4A412":"0 2px 14px #00000050", ...style }}>
+      boxShadow:glow?"0 0 28px #00D4A412":"0 2px 14px #00000050",
+      minWidth:0, ...style }}>
       {children}
     </div>
   );
@@ -255,8 +256,8 @@ function TD({ children, mono, style={} }) {
 
 function ScrollTable({ children }) {
   return (
-    <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch" }}>
-      <table style={{ width:"100%", borderCollapse:"collapse", whiteSpace:"nowrap" }}>
+    <div style={{ overflowX:"auto", WebkitOverflowScrolling:"touch", width:"100%" }}>
+      <table style={{ minWidth:"100%", borderCollapse:"collapse", whiteSpace:"nowrap" }}>
         {children}
       </table>
     </div>
@@ -709,53 +710,63 @@ function OperationalView() {
 
 // ── ENGINEERING TAB ───────────────────────────────────────────────────────────
 function EngineeringView() {
+  const { isMobile } = useBreakpoint();
+  const FORMULAS = [
+    ["Coating Health","DFT Actual / DFT Target × 100%"],
+    ["Thickness Health","UT Actual / UT Nominal × 100%"],
+    ["Corrosion Rate","(UT Nominal − UT Actual) / Δt"],
+    ["Remaining Life","(UT Actual − Tmin) / Corr. Rate"],
+    ["Risk Score","L × C"],
+  ];
+
   return (
     <div className="view-stack">
+
       {/* Formula Banner */}
       <Card style={{ borderLeft:"3px solid #3B82F6" }}>
-        <div style={{ display:"flex", gap:10, flexWrap:"wrap", alignItems:"center" }}>
-          <span style={{ fontSize:11, fontWeight:700, color:"#3B82F6" }}>🧠 INTEGRITY FORMULAS</span>
-          {[
-            ["Coating Health","DFT Actual / DFT Target × 100%"],
-            ["Thickness Health","UT Actual / UT Nominal × 100%"],
-            ["Corrosion Rate","(UT Nominal − UT Actual) / Δt"],
-            ["Remaining Life","(UT Actual − Tmin) / Corr. Rate"],
-            ["Risk Score","Likelihood × Consequence"],
-          ].map(([k,v])=>(
-            <div key={k} style={{ background:"#081220", borderRadius:6, padding:"4px 9px",
-              border:"1px solid #1A3050" }}>
-              <span style={{ fontSize:10, color:"#3B82F6", fontWeight:700 }}>{k}: </span>
-              <span style={{ fontSize:10, color:"#6A90A0" }}>{v}</span>
+        <div style={{ display:"flex", gap:8, flexWrap:"wrap", alignItems:"center" }}>
+          <span style={{ fontSize:11, fontWeight:700, color:"#3B82F6",
+            whiteSpace:"nowrap", marginRight:2 }}>INTEGRITY FORMULAS</span>
+          {FORMULAS.map(([k,v])=>(
+            <div key={k} className="formula-item">
+              <span style={{ fontSize:10, color:"#3B82F6", fontWeight:700 }}>{k}</span>
+              <span className="formula-val" style={{ fontSize:10, color:"#4A7090" }}>: {v}</span>
             </div>
           ))}
         </div>
       </Card>
 
-      {/* DFT + UT */}
+      {/* DFT + UT tables — stack on mobile */}
       <div className="g-2e">
         <Card>
-          <STitle>DFT Data — Coating Health</STitle>
+          <STitle>DFT — Coating Health</STitle>
           <ScrollTable>
             <thead>
               <tr style={{ borderBottom:"1px solid #1A2D3D" }}>
-                {["Asset","Area","Actual (µm)","Target","Health %","Status"].map(h=><TH key={h}>{h}</TH>)}
+                {["Asset","Area","Actual µm","Target","Health","Status"].map(h=><TH key={h}>{h}</TH>)}
               </tr>
             </thead>
             <tbody>
               {dftData.map((d,i)=>(
                 <tr key={i} style={{ borderBottom:"1px solid #0E1E2C" }}>
-                  <TD style={{ fontWeight:600, color:"#A0C4D8" }}>{d.id}</TD>
+                  <td className="col-sticky"
+                    style={{ padding:"7px 10px 7px 0", fontSize:11, fontWeight:700, color:"#A0C4D8" }}>
+                    {d.id}
+                  </td>
                   <TD style={{ color:"#5A7A8A" }}>{d.area}</TD>
                   <TD mono style={{ color:"#C8D8E8" }}>{d.actual}</TD>
                   <TD mono style={{ color:"#3A6070" }}>{d.target}</TD>
                   <td style={{ padding:"7px 10px 7px 0" }}>
-                    <div style={{ display:"flex", alignItems:"center", gap:7 }}>
-                      <div style={{ width:48, height:4, background:"#1A2A3A", borderRadius:2, overflow:"hidden" }}>
+                    <div style={{ display:"flex", alignItems:"center", gap:6 }}>
+                      <div style={{ width:44, height:4, background:"#1A2A3A", borderRadius:2,
+                        overflow:"hidden", flexShrink:0 }}>
                         <div style={{ width:`${d.health}%`, height:"100%",
                           background:hlthColor[d.status]||"#6B7280", borderRadius:2 }}/>
                       </div>
                       <span style={{ fontSize:11, fontFamily:"monospace",
-                        color:hlthColor[d.status]||"#6B7280", fontWeight:600 }}>{d.health.toFixed(1)}%</span>
+                        color:hlthColor[d.status]||"#6B7280", fontWeight:600 }}>
+                        {d.health.toFixed(1)}%
+                      </span>
                     </div>
                   </td>
                   <TD><Badge label={d.status} color={hlthColor[d.status]||"#6B7280"}/></TD>
@@ -766,28 +777,34 @@ function EngineeringView() {
         </Card>
 
         <Card>
-          <STitle>UT Data — Thickness Health</STitle>
+          <STitle>UT — Thickness Health</STitle>
           <ScrollTable>
             <thead>
               <tr style={{ borderBottom:"1px solid #1A2D3D" }}>
-                {["Asset","Area","Actual (mm)","Nominal","Health %","Status"].map(h=><TH key={h}>{h}</TH>)}
+                {["Asset","Area","Actual mm","Nominal","Health","Status"].map(h=><TH key={h}>{h}</TH>)}
               </tr>
             </thead>
             <tbody>
               {utData.map((d,i)=>(
                 <tr key={i} style={{ borderBottom:"1px solid #0E1E2C" }}>
-                  <TD style={{ fontWeight:600, color:"#A0C4D8" }}>{d.id}</TD>
+                  <td className="col-sticky"
+                    style={{ padding:"7px 10px 7px 0", fontSize:11, fontWeight:700, color:"#A0C4D8" }}>
+                    {d.id}
+                  </td>
                   <TD style={{ color:"#5A7A8A" }}>{d.area}</TD>
                   <TD mono style={{ color:"#C8D8E8" }}>{d.actual}</TD>
                   <TD mono style={{ color:"#3A6070" }}>{d.nominal}</TD>
                   <td style={{ padding:"7px 10px 7px 0" }}>
-                    <div style={{ display:"flex", alignItems:"center", gap:7 }}>
-                      <div style={{ width:48, height:4, background:"#1A2A3A", borderRadius:2, overflow:"hidden" }}>
+                    <div style={{ display:"flex", alignItems:"center", gap:6 }}>
+                      <div style={{ width:44, height:4, background:"#1A2A3A", borderRadius:2,
+                        overflow:"hidden", flexShrink:0 }}>
                         <div style={{ width:`${d.health}%`, height:"100%",
                           background:hlthColor[d.status]||"#6B7280", borderRadius:2 }}/>
                       </div>
                       <span style={{ fontSize:11, fontFamily:"monospace",
-                        color:hlthColor[d.status]||"#6B7280", fontWeight:600 }}>{d.health.toFixed(2)}%</span>
+                        color:hlthColor[d.status]||"#6B7280", fontWeight:600 }}>
+                        {d.health.toFixed(2)}%
+                      </span>
                     </div>
                   </td>
                   <TD><Badge label={d.status} color={hlthColor[d.status]||"#6B7280"}/></TD>
@@ -798,13 +815,18 @@ function EngineeringView() {
         </Card>
       </div>
 
-      {/* Integrity Calc Engine */}
+      {/* Integrity Calculation Engine — wide table, horizontal scroll */}
       <Card>
-        <STitle>Engineer Integrity Calculation Engine</STitle>
+        <STitle>Integrity Calculation Engine</STitle>
+        {isMobile && (
+          <div style={{ fontSize:10, color:"#3A6070", marginBottom:8 }}>
+            Geser ke kanan untuk melihat semua kolom →
+          </div>
+        )}
         <ScrollTable>
           <thead>
             <tr style={{ borderBottom:"1px solid #1A2D3D" }}>
-              {["Asset","Coat %","Thick %","Corr. Rate","Rem. Life","L","C","Score","Category","Recommended Action","Trigger"].map(h=>(
+              {["Asset","Coat%","Thick%","Corr Rate","Rem Life","L","C","Score","Category","Action","Trigger"].map(h=>(
                 <TH key={h}>{h}</TH>
               ))}
             </tr>
@@ -812,14 +834,21 @@ function EngineeringView() {
           <tbody>
             {integrityCalc.map((r,i)=>(
               <tr key={i} style={{ borderBottom:"1px solid #0E1E2C" }}>
-                <TD style={{ fontWeight:600, color:"#A0C4D8" }}>{r.id}</TD>
-                <td style={{ padding:"7px 10px 7px 0" }}>
-                  <span style={{ fontFamily:"monospace", fontSize:11, fontWeight:600,
-                    color:r.coatH>=90?"#00D4A4":r.coatH>=75?"#F59E0B":"#EF4444" }}>{r.coatH.toFixed(1)}%</span>
+                <td className="col-sticky"
+                  style={{ padding:"7px 10px 7px 0", fontSize:11, fontWeight:700, color:"#A0C4D8" }}>
+                  {r.id}
                 </td>
                 <td style={{ padding:"7px 10px 7px 0" }}>
                   <span style={{ fontFamily:"monospace", fontSize:11, fontWeight:600,
-                    color:r.thickH>=90?"#00D4A4":r.thickH>=70?"#F59E0B":"#EF4444" }}>{r.thickH.toFixed(2)}%</span>
+                    color:r.coatH>=90?"#00D4A4":r.coatH>=75?"#F59E0B":"#EF4444" }}>
+                    {r.coatH.toFixed(1)}%
+                  </span>
+                </td>
+                <td style={{ padding:"7px 10px 7px 0" }}>
+                  <span style={{ fontFamily:"monospace", fontSize:11, fontWeight:600,
+                    color:r.thickH>=90?"#00D4A4":r.thickH>=70?"#F59E0B":"#EF4444" }}>
+                    {r.thickH.toFixed(1)}%
+                  </span>
                 </td>
                 <TD mono style={{ color:"#8AAFC4" }}>{r.cr.toFixed(3)}</TD>
                 <td style={{ padding:"7px 10px 7px 0" }}>
@@ -832,7 +861,10 @@ function EngineeringView() {
                 <TD mono style={{ color:"#8AAFC4", textAlign:"center" }}>{r.C}</TD>
                 <TD mono style={{ fontWeight:700, color:riskColor[r.cat], fontSize:14 }}>{r.score}</TD>
                 <TD><Badge label={r.cat} color={riskColor[r.cat]}/></TD>
-                <TD style={{ color:"#7A9EAE" }}>{r.action}</TD>
+                <td style={{ padding:"7px 10px 7px 0", whiteSpace:"normal",
+                  maxWidth:150, fontSize:11, color:"#7A9EAE", lineHeight:1.4 }}>
+                  {r.action}
+                </td>
                 <TD>
                   <span style={{ fontSize:11, fontWeight:700,
                     color:r.trigger==="YES"?"#EF4444":"#00D4A4" }}>{r.trigger}</span>
@@ -849,13 +881,19 @@ function EngineeringView() {
         <ScrollTable>
           <thead>
             <tr style={{ borderBottom:"1px solid #1A2D3D" }}>
-              {["Asset ID","Name","Area","Type","Service","Length","Dia","Yr","Criticality","Status"].map(h=><TH key={h}>{h}</TH>)}
+              {["Asset ID","Name","Area","Type","Service","Length","Dia","Yr","Criticality","Status"].map(h=>(
+                <TH key={h}>{h}</TH>
+              ))}
             </tr>
           </thead>
           <tbody>
             {assets.map((a,i)=>(
               <tr key={i} style={{ borderBottom:"1px solid #0E1E2C" }}>
-                <TD mono style={{ fontWeight:700, color:"#00D4A4" }}>{a.id}</TD>
+                <td className="col-sticky"
+                  style={{ padding:"7px 10px 7px 0", fontSize:11, fontFamily:"monospace",
+                    fontWeight:700, color:"#00D4A4" }}>
+                  {a.id}
+                </td>
                 <TD style={{ color:"#A0C4D8", fontWeight:600 }}>{a.name}</TD>
                 <TD style={{ color:"#5A7A8A" }}>{a.area}</TD>
                 <TD>{a.type}</TD>
@@ -870,6 +908,7 @@ function EngineeringView() {
           </tbody>
         </ScrollTable>
       </Card>
+
     </div>
   );
 }
@@ -1176,6 +1215,18 @@ export default function App() {
 
     /* ── Layout ── */
     .view-stack { display:flex; flex-direction:column; gap:14px; }
+    [class^="g-"] > * { min-width:0; }
+
+    /* ── Sticky table first column ── */
+    .col-sticky { position:sticky; left:0; z-index:1; background:#0C1927; }
+
+    /* ── Formula banner ── */
+    .formula-item { background:#081220; border-radius:6px; padding:4px 9px;
+      border:1px solid #1A3050; }
+    @media (max-width:639px) {
+      .formula-item { flex:1 1 calc(50% - 5px); }
+      .formula-val { display:none; }
+    }
 
     /* ── Responsive grids ── */
     .g-kpi   { display:grid; grid-template-columns:repeat(6,1fr);  gap:10px; }
